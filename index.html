@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>RUN LOG / SUB-4（Firebase同期版）</title>
+<title>RUN LOG（Firebase同期版）</title>
 <style>body{margin:0;background:#EDF3F9;-webkit-text-size-adjust:100%;}
 #err{display:none;padding:20px;color:#B00020;font-family:sans-serif;white-space:pre-wrap;}</style>
 </head>
@@ -387,31 +387,66 @@ const storeSet = async (k, v) => {
   }
 };
 const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
-const STRENGTH_DAYS = [0, 1, 2, 3, 4, 5, 6]; // 毎日
-const EXERCISES = [{
-  key: "pushup",
-  label: "⓪腕立て伏せ"
-}, {
-  key: "squat",
-  label: "③片脚スクワット"
-}, {
-  key: "hipLift",
-  label: "④ヒップリフト"
-}, {
-  key: "sideRaise",
-  label: "⑥サイドレイズ"
-}];
-const emptyStrengthRec = () => ({
-  pushup: false,
-  pushupSets: 1,
-  squat: false,
-  squatSets: 1,
-  hipLift: false,
-  hipLiftSets: 1,
-  sideRaise: false,
-  sideRaiseSets: 1
-});
-const strengthDoneCount = r => !r ? 0 : EXERCISES.filter(e => r[e.key]).length;
+// 筋トレ：曜日ごとのメニュー（0=日, 3=水）
+const STRENGTH_MENUS = {
+  3: {
+    name: "メニューA（水曜）",
+    items: [{
+      key: "bulgarianSquat",
+      label: "ブルガリアンスクワット（各脚10回）",
+      sets: 3
+    }, {
+      key: "singleHipLift",
+      label: "片脚ヒップリフト（各脚12回）",
+      sets: 3
+    }, {
+      key: "calfRaise",
+      label: "カーフレイズ（15回）",
+      sets: 3
+    }, {
+      key: "sideLegRaise",
+      label: "横向き脚上げ（各脚15回）",
+      sets: 3
+    }]
+  },
+  0: {
+    name: "メニューB（日曜）",
+    items: [{
+      key: "stepUp",
+      label: "ステップアップ30cm（各脚10回）",
+      sets: 3
+    }, {
+      key: "singleRDL",
+      label: "片脚ルーマニアンデッドリフト（各脚10回）",
+      sets: 3
+    }, {
+      key: "sideLegRaise",
+      label: "横向き脚上げ（各脚15回）",
+      sets: 3
+    }, {
+      key: "calfRaise",
+      label: "カーフレイズ（15回）",
+      sets: 3
+    }]
+  }
+};
+const STRENGTH_DAYS = Object.keys(STRENGTH_MENUS).map(Number); // 日・水
+const dowOf = dateStr => new Date(dateStr + "T00:00:00").getDay();
+const menuFor = dateStr => STRENGTH_MENUS[dowOf(dateStr)] || null;
+const emptyStrengthRec = dateStr => {
+  const m = menuFor(dateStr);
+  const r = {};
+  if (m) m.items.forEach(e => {
+    r[e.key] = false;
+    r[`${e.key}Sets`] = e.sets;
+  });
+  return r;
+};
+const strengthDoneCount = (r, dateStr) => {
+  const m = menuFor(dateStr);
+  return !r || !m ? 0 : m.items.filter(e => r[e.key]).length;
+};
+const strengthTotal = dateStr => menuFor(dateStr)?.items.length || 0;
 const C = {
   bg: "#EDF3F9",
   ink: "#1A2B3C",
@@ -6861,7 +6896,10 @@ function RunningLog() {
     await storeSet(STRENGTH_KEY, JSON.stringify(next));
   };
   const updateStrength = (date, patch) => {
-    const cur = strength[date] || emptyStrengthRec();
+    const cur = {
+      ...emptyStrengthRec(date),
+      ...(strength[date] || {})
+    };
     saveStrength({
       ...strength,
       [date]: {
@@ -6872,8 +6910,8 @@ function RunningLog() {
   };
   const strengthStatusColor = date => {
     const r = strength[date];
-    const n = strengthDoneCount(r);
-    if (n === EXERCISES.length) return C.ok;
+    const n = strengthDoneCount(r, date);
+    if (n === strengthTotal(date)) return C.ok;
     if (n > 0) return "#D6A72E";
     return "#C94F4F";
   };
@@ -6902,7 +6940,7 @@ function RunningLog() {
 シューズ: MagicSpeed4(インターバル・ビルドアップ・ハーフ用)、Noosa Tri16(テンポ走・Mペース走用)、GEL-NIMBUS28(回復ジョグ用)、SuperBlast2(寿命超え引退推奨)、SuperBlast3(8月購入予定・ロング走&福知山本番用)。
 過去レース: 福井足羽川ハーフ1:49:09(5'10/km)。松江城マラソン4:26:55(35km失速)。姫路城マラソン(26km失速、前日自転車・気温20度・下り坂で攻めすぎ、エネルギー枯渇+補給空白が主因)。失速防止策: 下り坂で攻めない、前日完全休養、1km目を遅く入る。
 ASICSラボ測定(4/5): 体脂肪17.5%(目標15%)、基礎代謝1415kcal、膝屈曲筋力左3/右4(10段階、ハム・臀筋が弱点)、前後バランス46-47%(標準50-65%)、上下動やや大。
-筋トレ(ラボ指定・月水金オフ日に各1-2セット): ③片脚スクワット・④ヒップリフト・⑥サイドレイズ(他に⑩腹筋・⑫背筋・⑭腕立て伏せも推奨)。`;
+筋トレ(週2回・各3セット): 水曜メニューA=ブルガリアンスクワット各脚10回・片脚ヒップリフト各脚12回・カーフレイズ15回・横向き脚上げ各脚15回。日曜メニューB=ステップアップ30cm各脚10回・片脚ルーマニアンデッドリフト各脚10回・横向き脚上げ各脚15回・カーフレイズ15回。`;
       const response = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
         headers: {
@@ -7104,7 +7142,7 @@ ASICSラボ測定(4/5): 体脂肪17.5%(目標15%)、基礎代謝1415kcal、膝�
   const monthKm = runs.filter(r => r.date.startsWith(`${calY}-${pad(calM + 1)}`)).reduce((s, r) => s + r.distance, 0);
   const yearKm = runs.filter(r => r.date.startsWith(`${calY}-`)).reduce((s, r) => s + r.distance, 0);
 
-  // 筋トレ月間実施率（当月内・本日以前の日を対象、毎日が対象）
+  // 筋トレ月間実施率（当月内・本日以前の日曜・水曜を対象）
   const strengthMonthStat = useMemo(() => {
     let total = 0,
       done = 0;
@@ -7116,7 +7154,7 @@ ASICSラボ測定(4/5): 体脂肪17.5%(目標15%)、基礎代謝1415kcal、膝�
       const key = ymd(dt);
       if (key > todayKey) continue;
       total += 1;
-      if (strengthDoneCount(strength[key]) === EXERCISES.length) done += 1;
+      if (strengthDoneCount(strength[key], key) === strengthTotal(key)) done += 1;
     }
     return {
       total,
@@ -8086,7 +8124,11 @@ ASICSラボ測定(4/5): 体脂肪17.5%(目標15%)、基礎代謝1415kcal、膝�
       color: C.accent
     }
   }, +selDate.slice(5, 7), "月", +selDate.slice(8, 10), "日の記録"), STRENGTH_DAYS.includes(new Date(selDate + "T00:00:00").getDay()) && (() => {
-    const sRec = strength[selDate] || emptyStrengthRec();
+    const sMenu = menuFor(selDate);
+    const sRec = {
+      ...emptyStrengthRec(selDate),
+      ...(strength[selDate] || {})
+    };
     return /*#__PURE__*/React.createElement("div", {
       style: {
         background: C.card,
@@ -8102,7 +8144,7 @@ ASICSラボ測定(4/5): 体脂肪17.5%(目標15%)、基礎代謝1415kcal、膝�
         fontWeight: 700,
         marginBottom: 10
       }
-    }, "筋トレ記録"), EXERCISES.map(ex => /*#__PURE__*/React.createElement("div", {
+    }, "筋トレ記録：", sMenu.name), sMenu.items.map(ex => /*#__PURE__*/React.createElement("div", {
       key: ex.key,
       style: {
         display: "flex",
@@ -8118,7 +8160,7 @@ ASICSラボ測定(4/5): 体脂肪17.5%(目標15%)、基礎代謝1415kcal、膝�
         gap: 6,
         fontSize: 15,
         cursor: "pointer",
-        minWidth: 160
+        flex: "1 1 200px"
       }
     }, /*#__PURE__*/React.createElement("input", {
       type: "checkbox",
@@ -8144,13 +8186,15 @@ ASICSラボ測定(4/5): 体脂肪17.5%(目標15%)、基礎代謝1415kcal、膝�
       value: 1
     }, "1セット"), /*#__PURE__*/React.createElement("option", {
       value: 2
-    }, "2セット")))), /*#__PURE__*/React.createElement("div", {
+    }, "2セット"), /*#__PURE__*/React.createElement("option", {
+      value: 3
+    }, "3セット")))), /*#__PURE__*/React.createElement("div", {
       style: {
         fontSize: 13,
         color: C.sub,
         marginTop: 4
       }
-    }, strengthDoneCount(sRec), "/", EXERCISES.length, "種目完了"));
+    }, strengthDoneCount(sRec, selDate), "/", sMenu.items.length, "種目完了"));
   })(), selRuns.map(r => {
     const diff = Math.round(r.pace - SUB4_PACE_SEC);
     return /*#__PURE__*/React.createElement("div", {
@@ -8312,7 +8356,7 @@ ASICSラボ測定(4/5): 体脂肪17.5%(目標15%)、基礎代謝1415kcal、膝�
       color: C.sub,
       textAlign: "center"
     }
-  }, "○のついた日付や、右上にドットのある日をクリックすると、分析コメントや筋トレ記録を表示・入力できます")), tab === "input" && /*#__PURE__*/React.createElement("div", {
+  }, "○のついた日付や、右上にドットのある日曜・水曜をクリックすると、分析コメントや筋トレ記録を表示・入力できます")), tab === "input" && /*#__PURE__*/React.createElement("div", {
     style: {
       display: "grid",
       gap: 14
